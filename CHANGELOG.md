@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.1 – 2026-12-04
+
+The File menu, after the Dallas trip went through with no gaps reported.
+
 - **File menu** at the top of the rail: New trip, Open a trip, Recent trips (to switch trips), Rename trip, Save a copy as, Show in folder, Archive trip, Delete trip and Close trip.
 - **Rename a trip** (File, or Rename… beside the name on Trip details): the trip, its file and the pages beside it (phone itinerary, page to share) all take the new name. A name another trip in the folder already has is refused.
 - **Archive a trip**: it moves, with its pages, into an `Archive` folder beside it and closes. The start screen lists archived trips; open one and choose File, Move out of the archive, to bring it back.

@@ -15,7 +15,7 @@ Status: `[ ]` open, `[x]` done, `[-]` dropped, `[~]` later.
 
 A path through everything listed, earliest first. It's a suggestion: only items marked Yes get built, so the undecided ones in it still need a mark.
 
-1. **Try it for real.** The Dallas trip: Google Drive on Windows and Linux, the phone page on the iPhone. Gaps go in GitHub issues and are fixed first.
+1. **Try it for real.** Done: the Dallas trip went through on 0.2.0 with no gaps reported.
 2. **Undo first: F10.** Done.
 3. **Planning tools: F8, F9 (done), then F6.** While SE Asia 2027 is still ideas, so the route can be tried both ways before anything is booked. All three reshape a whole trip, like moving the first day.
 4. **Before you go: A3, A2, A1, then D5, D1, D2.** A3 makes each traveller a person with details rather than a name; insurance (A2) and loyalty numbers (D5) hang off the same people. Vietnam and Cambodia need visas for October 2027, so A3 has a real deadline. The to-do list (D1) can then take "visa to apply for" from A3, and packing (D2) follows it.

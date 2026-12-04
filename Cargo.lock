@@ -4267,7 +4267,7 @@ dependencies = [
 
 [[package]]
 name = "waypoint"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dirs",
  "eframe",
@@ -4282,7 +4282,7 @@ dependencies = [
 
 [[package]]
 name = "waypoint-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "genpdf",
  "jiff 0.2.38",
