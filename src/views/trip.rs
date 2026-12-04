@@ -40,9 +40,19 @@ pub fn ui(ui: &mut Ui, doc: &mut Doc, actions: &mut Vec<Action>) {
     ui::h1(ui, "Trip details");
     let trip = &mut doc.trip;
     ui::panel(ui, |ui| {
-        ui::field(ui, "Name", None, |ui| {
-            ui::text_input(ui, &mut trip.name, "Japan 2027", 360.0)
-        });
+        ui::field(
+            ui,
+            "Name",
+            Some("Renaming the trip renames its file too (also in the File menu)."),
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui::text(ui, &trip.name, theme::semi(16.0), p.ink);
+                    if ui::link(ui, "Rename…").clicked() {
+                        actions.push(Action::Rename);
+                    }
+                });
+            },
+        );
         let booked = trip.items.iter().filter(|i| i.status.committed()).count();
         ui::field(
             ui,

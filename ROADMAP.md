@@ -79,3 +79,4 @@ Built from the owner's notes while planning (GitHub issues 2, 4, 6 and 7, and la
 - [x] **Z4** Itinerary to share: booked items without costs, references or notes, printable to PDF from the browser. *Asked* — done 2026-10-23
 - [x] **Z5** No date yet grouped by town, so ideas for one place sit together. *Asked* — done 2026-11-07
 - [x] **Z6** Things named for a day of the week ("Saturday Walking Street") flagged when planned for another day. — done 2026-11-07
+- [x] **Z7** A File menu: switch trips, rename a trip (its file too), archive it, delete it to the bin. *Asked* — done 2026-12-04

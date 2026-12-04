@@ -244,7 +244,7 @@ textarea#own-notes:focus { outline: none; }
     <ol class="done-list" id="done-list"></ol>
   </section>
 
-  <p class="small muted">Waypoint 0.2.0 · updated 7 November 2026 (B1–B4, E3, F7, F8, F9 and F10 done)</p>
+  <p class="small muted">Waypoint 0.2.0 · updated 4 December 2026 (B1–B4, E3, F7, F8, F9, F10 and the File menu done)</p>
 </div>
 
 <script>
@@ -301,11 +301,12 @@ const GROUPS = [
     ["Z3", "Address and phone for stays", "On the itinerary under each stay.", "offline", true],
     ["Z4", "Itinerary to share", "Booked items without costs, references or notes, for family and friends; prints to PDF from the browser.", "offline", true],
     ["Z5", "No date yet grouped by town", "Ideas for one place sit together, with a heading for each town.", "offline", true],
+    ["Z7", "File menu", "Switch trips, rename a trip (its file too), archive it, or delete it to the bin.", "offline", true],
     ["Z6", "Wrong day of the week", "Something named for a day (\"Saturday Walking Street\") that's planned for another day is listed under To look at.", "offline"],
   ]},
 ];
 // Built and in the Latest build.
-const DONE = new Set(["B1", "B2", "B3", "B4", "E3", "F7", "F8", "F9", "F10", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6"]);
+const DONE = new Set(["B1", "B2", "B3", "B4", "E3", "F7", "F8", "F9", "F10", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"]);
 // Decided already (ROADMAP.md); shown ticked until changed here.
 const DECIDED = { A1: "yes", A2: "yes", A3: "yes", F8: "yes", F9: "yes", F10: "yes", B1: "yes", B2: "yes", B3: "yes", B4: "yes", E3: "yes" };
 const TAG = { offline: "Offline", online: "Online", paid: "Paid" };

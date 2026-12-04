@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **File menu** at the top of the rail: New trip, Open a trip, Recent trips (to switch trips), Rename trip, Save a copy as, Show in folder, Archive trip, Delete trip and Close trip.
+- **Rename a trip** (File, or Rename… beside the name on Trip details): the trip, its file and the pages beside it (phone itinerary, page to share) all take the new name. A name another trip in the folder already has is refused.
+- **Archive a trip**: it moves, with its pages, into an `Archive` folder beside it and closes. The start screen lists archived trips; open one and choose File, Move out of the archive, to bring it back.
+- **Delete a trip**, after asking: the trip and its pages go to the computer's bin (Recycle Bin on Windows). Where a folder has no bin (some network folders), Waypoint asks again before deleting for good.
+- Renaming, archiving and deleting wait while someone else has the trip open.
+
 ## 0.2.0 – 2026-11-07 (commit ef9bb76, release v0.2.0)
 
 Everything since the first version, from planning real trips: time zones that work across the date line and come from the places themselves, the planning stage with reverse and swap, Undo and Redo, PDFs and an itinerary to share.

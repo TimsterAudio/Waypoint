@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 use crate::model::{Trip, FORMAT};
 
 pub const EXTENSION: &str = ".trip.json";
+/// The folder beside a trip that archived trips go into.
+pub const ARCHIVE: &str = "Archive";
 const LOCK_EXTENSION: &str = ".trip.lock";
 /// A lock older than this is assumed to be left over from a crash.
 const LOCK_STALE_SECS: i64 = 12 * 60 * 60;
@@ -119,6 +121,108 @@ impl TripFile {
         };
         f.write(trip)?;
         Ok(f)
+    }
+
+    /// The trip's name as its file has it: "Japan 2027" for
+    /// "Japan 2027.trip.json".
+    pub fn stem(&self) -> String {
+        let name = self
+            .path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("Trip.trip.json");
+        name.strip_suffix(EXTENSION).unwrap_or(name).to_string()
+    }
+
+    /// The trip and the pages Waypoint writes beside it (the phone
+    /// itinerary and the page to share), those that are there.
+    pub fn files(&self) -> Vec<PathBuf> {
+        [self.path.clone(), self.html_path(), self.share_path()]
+            .into_iter()
+            .filter(|p| p.exists())
+            .collect()
+    }
+
+    /// Whether the trip is in an Archive folder.
+    pub fn is_archived(&self) -> bool {
+        self.path
+            .parent()
+            .and_then(|d| d.file_name())
+            .is_some_and(|n| n == ARCHIVE)
+    }
+
+    /// Where the trip goes when archived: the Archive folder beside it.
+    pub fn archive_path(&self) -> PathBuf {
+        let dir = self.path.parent().unwrap_or(Path::new("."));
+        dir.join(ARCHIVE).join(TripFile::file_name(&self.stem()))
+    }
+
+    /// Where an archived trip goes back to: the folder its Archive is in.
+    pub fn unarchive_path(&self) -> PathBuf {
+        let dir = self.path.parent().unwrap_or(Path::new("."));
+        let up = dir.parent().unwrap_or(dir);
+        up.join(TripFile::file_name(&self.stem()))
+    }
+
+    /// Where the trip goes when renamed `name`: the same folder.
+    pub fn renamed_path(&self, name: &str) -> PathBuf {
+        self.path.with_file_name(TripFile::file_name(name))
+    }
+
+    /// Move the trip, and the pages Waypoint wrote beside it, to `to` (a
+    /// `.trip.json` path), making its folder if need be. Fails, moving
+    /// nothing, if another file is already there. Only the case of the name
+    /// changing ("japan" to "Japan") is allowed over itself, since Windows
+    /// sees those as the same file.
+    pub fn move_to(&mut self, to: &Path) -> Result<(), Error> {
+        if to == self.path {
+            return Ok(());
+        }
+        let same_but_case = to
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&self.path.to_string_lossy());
+        if to.exists() && !same_but_case {
+            return Err(Error::Io(
+                to.into(),
+                std::io::Error::new(
+                    std::io::ErrorKind::AlreadyExists,
+                    "a trip with that name is already there",
+                ),
+            ));
+        }
+        if let Some(dir) = to.parent() {
+            fs::create_dir_all(dir).map_err(|e| Error::Io(dir.into(), e))?;
+        }
+        let moved = TripFile {
+            path: to.into(),
+            seen: self.seen,
+        };
+        let pairs = [
+            (self.path.clone(), moved.path.clone()),
+            (self.html_path(), moved.html_path()),
+            (self.share_path(), moved.share_path()),
+        ];
+        for (i, (from, dest)) in pairs.iter().enumerate() {
+            if !from.exists() {
+                continue;
+            }
+            let result = if same_but_case {
+                // Through a temporary name, so a case-only change takes.
+                let tmp = from.with_file_name(format!(".{}.renaming", self.stem()));
+                fs::rename(from, &tmp).and_then(|_| fs::rename(&tmp, dest))
+            } else {
+                fs::rename(from, dest)
+            };
+            // The trip itself must move; the pages beside it are rewritten
+            // at the next save if they can't be.
+            if let Err(e) = result {
+                if i == 0 {
+                    return Err(Error::Io(from.clone(), e));
+                }
+            }
+        }
+        *self = moved;
+        Ok(())
     }
 
     /// Has the file on disk changed since it was read or written here?
@@ -308,6 +412,48 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn rename_archive_and_back_move_the_pages_too() {
+        let d = dir("move");
+        let mut f = TripFile::create(&d.join("Japan.trip.json"), &Trip::new("Japan")).unwrap();
+        fs::write(f.html_path(), "page").unwrap();
+        fs::write(f.share_path(), "share").unwrap();
+
+        f.move_to(&f.renamed_path("Japan 2027")).unwrap();
+        assert_eq!(f.path, d.join("Japan 2027.trip.json"));
+        assert!(d.join("Japan 2027.html").exists());
+        assert!(d.join("Japan 2027 (to share).html").exists());
+        assert!(!d.join("Japan.trip.json").exists() && !d.join("Japan.html").exists());
+        assert_eq!(f.files().len(), 3);
+
+        assert!(!f.is_archived());
+        f.move_to(&f.archive_path()).unwrap();
+        assert!(f.is_archived());
+        assert_eq!(f.path, d.join(ARCHIVE).join("Japan 2027.trip.json"));
+        assert!(d.join(ARCHIVE).join("Japan 2027.html").exists());
+
+        f.move_to(&f.unarchive_path()).unwrap();
+        assert_eq!(f.path, d.join("Japan 2027.trip.json"));
+        assert!(TripFile::open(&f.path).is_ok());
+    }
+
+    #[test]
+    fn rename_never_overwrites_another_trip() {
+        let d = dir("clash");
+        TripFile::create(&d.join("Other.trip.json"), &Trip::new("Other")).unwrap();
+        let mut f = TripFile::create(&d.join("Mine.trip.json"), &Trip::new("Mine")).unwrap();
+        assert!(f.move_to(&f.renamed_path("Other")).is_err());
+        assert_eq!(f.path, d.join("Mine.trip.json"));
+        assert_eq!(
+            TripFile::open(&d.join("Other.trip.json")).unwrap().1.name,
+            "Other"
+        );
+        // A change of case only is fine.
+        f.move_to(&f.renamed_path("MINE")).unwrap();
+        assert_eq!(f.path, d.join("MINE.trip.json"));
+        assert!(f.path.exists());
     }
 
     #[test]

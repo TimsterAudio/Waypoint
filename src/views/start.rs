@@ -7,7 +7,13 @@ use crate::settings::Settings;
 use crate::theme;
 use crate::ui::{self, Btn};
 
-pub fn ui(ui: &mut Ui, settings: &Settings, message: Option<&str>, actions: &mut Vec<Action>) {
+pub fn ui(
+    ui: &mut Ui,
+    settings: &Settings,
+    archived: &[std::path::PathBuf],
+    message: Option<&str>,
+    actions: &mut Vec<Action>,
+) {
     let p = ui::pal(ui);
     ui.add_space(24.0);
     ui::h1(ui, "Plan a trip");
@@ -39,6 +45,40 @@ pub fn ui(ui: &mut Ui, settings: &Settings, message: Option<&str>, actions: &mut
         ui::panel(ui, |ui| {
             ui::h2(ui, "Recent trips");
             for path in &settings.recent {
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.strip_suffix(waypoint_core::file::EXTENSION).unwrap_or(n))
+                    .unwrap_or("Trip");
+                ui.horizontal(|ui| {
+                    if ui::link(ui, name).clicked() {
+                        actions.push(Action::OpenPath(path.clone()));
+                    }
+                    let folder = path
+                        .parent()
+                        .map(|d| d.display().to_string())
+                        .unwrap_or_default();
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(folder)
+                                .font(theme::body(13.0))
+                                .color(p.ink2),
+                        )
+                        .truncate(),
+                    );
+                });
+            }
+        });
+    }
+    if !archived.is_empty() {
+        ui.add_space(8.0);
+        ui::panel(ui, |ui| {
+            ui::h2(ui, "Archived trips");
+            ui::muted(
+                ui,
+                "In the Archive folders beside your recent trips. Open one, then File, Move out of the archive, to bring it back.",
+            );
+            for path in archived {
                 let name = path
                     .file_name()
                     .and_then(|n| n.to_str())

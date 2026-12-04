@@ -15,7 +15,7 @@ use waypoint_core::{Item, Kind, Rate, Trip};
 use crate::doc::{Doc, SaveState};
 use crate::settings::{Settings, ThemeChoice};
 use crate::theme::{self, Palette};
-use crate::ui;
+use crate::ui::{self, Btn};
 use crate::views;
 
 /// Rates found, and a message about any that weren't.
@@ -89,6 +89,30 @@ pub enum Action {
     },
     Undo,
     Redo,
+    /// Ask for a new name for the open trip.
+    Rename,
+    /// Show the open trip's folder in the file manager.
+    ShowFolder,
+    /// Move the open trip into the Archive folder beside it, and close it.
+    Archive,
+    /// Move the open (archived) trip back out of its Archive folder.
+    Unarchive,
+    /// Ask before moving the open trip to the bin.
+    Delete,
+}
+
+/// A question asked in a box over the window.
+enum Dialog {
+    /// The new name, as typed so far.
+    Rename(String),
+    /// Delete the open trip?
+    Delete,
+    /// The bin couldn't take these files: delete them for good?
+    DeleteForGood {
+        name: String,
+        paths: Vec<PathBuf>,
+        why: String,
+    },
 }
 
 pub struct WaypointApp {
@@ -106,6 +130,10 @@ pub struct WaypointApp {
     rates_job: Option<mpsc::Receiver<Fetched>>,
     /// A message for the start screen, such as why a trip didn't open.
     message: Option<String>,
+    dialog: Option<Dialog>,
+    /// Trips in the Archive folders beside recent trips, for the start
+    /// screen. Looked for when a trip opens or closes, not every frame.
+    archived: Vec<PathBuf>,
 }
 
 impl WaypointApp {
@@ -129,7 +157,10 @@ impl WaypointApp {
             costs: Default::default(),
             rates_job: None,
             message: None,
+            dialog: None,
+            archived: Vec::new(),
         };
+        app.refresh_archived();
         match open {
             Some(Open::Sample) => app.open_sample(),
             Some(Open::Path(p)) => app.open_path(&p, &cc.egui_ctx),
@@ -150,6 +181,165 @@ impl WaypointApp {
         }
         self.open_item = None;
         self.rates_job = None;
+        self.dialog = None;
+        self.refresh_archived();
+    }
+
+    /// Look for archived trips beside the recent ones.
+    fn refresh_archived(&mut self) {
+        let mut dirs: Vec<PathBuf> = self
+            .settings
+            .recent
+            .iter()
+            .filter_map(|p| p.parent().map(|d| d.join(waypoint_core::file::ARCHIVE)))
+            .collect();
+        dirs.sort();
+        dirs.dedup();
+        let mut found: Vec<PathBuf> = dirs
+            .iter()
+            .filter_map(|d| std::fs::read_dir(d).ok())
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.to_string_lossy()
+                    .ends_with(waypoint_core::file::EXTENSION)
+            })
+            .collect();
+        found.sort_by_key(|p| trip_name(p).to_lowercase());
+        self.archived = found;
+    }
+
+    /// Someone else has the open trip open, so it shouldn't be moved or
+    /// deleted from under them: says so and returns true.
+    fn open_elsewhere(&mut self, what: &str) -> bool {
+        let Some(doc) = &mut self.doc else {
+            return false;
+        };
+        let Some(file) = &doc.file else { return false };
+        if let Some(lock) = file.open_elsewhere(&doc.me, crate::doc::now_secs()) {
+            doc.toast(format!(
+                "{} has this trip open. {what} it once they've closed it.",
+                lock.who
+            ));
+            return true;
+        }
+        false
+    }
+
+    fn rename(&mut self, name: String) {
+        let Some(doc) = &mut self.doc else { return };
+        let name = name.trim().to_string();
+        if name.is_empty() || name == doc.trip.name {
+            return;
+        }
+        let Some(file) = &doc.file else {
+            // The sample: only its name changes.
+            let before = doc.trip.clone();
+            doc.trip.name = name;
+            doc.edited(&before);
+            return;
+        };
+        let (from, to) = (file.path.clone(), file.renamed_path(&name));
+        let case_only = to
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&from.to_string_lossy());
+        if to.exists() && !case_only {
+            doc.toast(format!(
+                "There's already a trip called \"{name}\" in this folder. Choose another name."
+            ));
+            return;
+        }
+        if self.open_elsewhere("Rename") {
+            return;
+        }
+        let Some(doc) = &mut self.doc else { return };
+        match doc.move_file(&to, Some(&name)) {
+            Ok(()) => {
+                doc.save(self.settings.phone_page);
+                doc.toast(format!("Renamed \"{name}\""));
+                self.settings.forget(&from);
+                self.settings.remember(&to);
+                self.save_settings();
+            }
+            Err(e) => doc.toast(e),
+        }
+    }
+
+    fn archive(&mut self) {
+        let Some(file) = self.doc.as_ref().and_then(|d| d.file.clone()) else {
+            return;
+        };
+        if self.open_elsewhere("Archive") {
+            return;
+        }
+        let name = trip_name(&file.path);
+        self.close_doc();
+        let mut file = file;
+        let from = file.path.clone();
+        match file.move_to(&file.archive_path()) {
+            Ok(()) => {
+                self.settings.forget(&from);
+                self.save_settings();
+                self.refresh_archived();
+                self.message = Some(format!(
+                    "Moved \"{name}\" to the Archive folder beside it. It's under Archived trips below."
+                ));
+            }
+            Err(e) => self.message = Some(e.to_string()),
+        }
+    }
+
+    fn unarchive(&mut self) {
+        let Some(file) = self.doc.as_ref().and_then(|d| d.file.as_ref()) else {
+            return;
+        };
+        let (from, to) = (file.path.clone(), file.unarchive_path());
+        if self.open_elsewhere("Move") {
+            return;
+        }
+        let Some(doc) = &mut self.doc else { return };
+        match doc.move_file(&to, None) {
+            Ok(()) => {
+                doc.toast("Moved out of the archive");
+                self.settings.forget(&from);
+                self.settings.remember(&to);
+                self.save_settings();
+            }
+            Err(e) => doc.toast(e),
+        }
+    }
+
+    /// Move the open trip and its pages to the bin, after the question.
+    fn delete_trip(&mut self) {
+        let Some(file) = self.doc.as_ref().and_then(|d| d.file.clone()) else {
+            return;
+        };
+        if self.open_elsewhere("Delete") {
+            return;
+        }
+        let name = trip_name(&file.path);
+        self.close_doc();
+        let paths = file.files();
+        match trash::delete_all(&paths) {
+            Ok(()) => self.deleted(&file.path, &name),
+            // A network folder may have no bin: ask before deleting for good.
+            Err(e) => {
+                self.dialog = Some(Dialog::DeleteForGood {
+                    name,
+                    paths,
+                    why: e.to_string(),
+                })
+            }
+        }
+    }
+
+    fn deleted(&mut self, path: &Path, name: &str) {
+        self.settings.forget(path);
+        self.save_settings();
+        self.message = Some(format!(
+            "Moved \"{name}\" to the bin. Restore it from there if you need it back."
+        ));
     }
 
     fn set_doc(&mut self, doc: Doc, ctx: &egui::Context) {
@@ -370,6 +560,28 @@ impl WaypointApp {
             Action::Sample => self.open_sample(),
             Action::SaveCopy => self.save_copy(ctx),
             Action::CloseTrip => self.close_doc(),
+            Action::Rename => {
+                if let Some(doc) = &self.doc {
+                    self.dialog = Some(Dialog::Rename(doc.trip.name.clone()));
+                }
+            }
+            Action::ShowFolder => {
+                if let Some(dir) = self
+                    .doc
+                    .as_ref()
+                    .and_then(|d| d.file.as_ref())
+                    .and_then(|f| f.path.parent())
+                {
+                    ctx.open_url(egui::OpenUrl::new_tab(file_url(dir)));
+                }
+            }
+            Action::Archive => self.archive(),
+            Action::Unarchive => self.unarchive(),
+            Action::Delete => {
+                if self.doc.as_ref().is_some_and(|d| d.file.is_some()) {
+                    self.dialog = Some(Dialog::Delete);
+                }
+            }
             Action::FetchRates => self.fetch_rates(ctx),
             Action::ShowPhonePage => {
                 let Some(doc) = &mut self.doc else { return };
@@ -434,7 +646,14 @@ impl WaypointApp {
                     .color(p.ink),
             );
         });
-        ui.add_space(10.0);
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.add_space(14.0);
+            if let Some(a) = self.file_menu(ui) {
+                action = Some(a);
+            }
+        });
+        ui.add_space(6.0);
         if let Some(doc) = &self.doc {
             ui.horizontal(|ui| {
                 ui.add_space(14.0);
@@ -563,6 +782,190 @@ impl WaypointApp {
             resp.on_hover_text(t);
         }
         action
+    }
+
+    /// The File menu: trips to start, open and switch between, and the
+    /// open trip's file: rename, copy, archive, delete, close.
+    fn file_menu(&self, ui: &mut egui::Ui) -> Option<Action> {
+        let mut action = None;
+        let button = ui::link(ui, "File");
+        let file = self.doc.as_ref().and_then(|d| d.file.as_ref());
+        let has_trip = self.doc.is_some();
+        egui::Popup::menu(&button).show(|ui| {
+            ui.set_min_width(220.0);
+            let mut item = |ui: &mut egui::Ui, label: &str, enabled: bool, a: Action| {
+                let text = egui::RichText::new(label).font(theme::body(14.0));
+                if ui
+                    .add_enabled(enabled, egui::Button::new(text).frame(false))
+                    .clicked()
+                {
+                    action = Some(a);
+                }
+            };
+            item(ui, "New trip…", true, Action::NewTrip);
+            item(ui, "Open a trip…", true, Action::OpenTrip);
+            let current = file.map(|f| f.path.clone());
+            let recent: Vec<&PathBuf> = self
+                .settings
+                .recent
+                .iter()
+                .filter(|p| Some(*p) != current.as_ref())
+                .collect();
+            ui.add_enabled_ui(!recent.is_empty(), |ui| {
+                ui.menu_button(
+                    egui::RichText::new("Recent trips").font(theme::body(14.0)),
+                    |ui| {
+                        for p in &recent {
+                            let label = egui::RichText::new(trip_name(p)).font(theme::body(14.0));
+                            if ui
+                                .add(egui::Button::new(label).frame(false))
+                                .on_hover_text(p.display().to_string())
+                                .clicked()
+                            {
+                                action = Some(Action::OpenPath((*p).clone()));
+                            }
+                        }
+                    },
+                );
+            });
+            ui.separator();
+            let mut item = |ui: &mut egui::Ui, label: &str, enabled: bool, a: Action| {
+                let text = egui::RichText::new(label).font(theme::body(14.0));
+                if ui
+                    .add_enabled(enabled, egui::Button::new(text).frame(false))
+                    .clicked()
+                {
+                    action = Some(a);
+                }
+            };
+            item(ui, "Rename trip…", has_trip, Action::Rename);
+            item(ui, "Save a copy as…", has_trip, Action::SaveCopy);
+            item(ui, "Show in folder", file.is_some(), Action::ShowFolder);
+            if file.is_some_and(|f| f.is_archived()) {
+                item(ui, "Move out of the archive", true, Action::Unarchive);
+            } else {
+                item(ui, "Archive trip", file.is_some(), Action::Archive);
+            }
+            item(ui, "Delete trip…", file.is_some(), Action::Delete);
+            ui.separator();
+            item(ui, "Close trip", has_trip, Action::CloseTrip);
+        });
+        action
+    }
+
+    /// The question box over the window, if one is up.
+    fn dialog(&mut self, ctx: &egui::Context) {
+        let Some(dialog) = &mut self.dialog else {
+            return;
+        };
+        let p = Palette::of(ctx);
+        let trip = self
+            .doc
+            .as_ref()
+            .map(|d| d.trip.name.clone())
+            .unwrap_or_default();
+        let mut done: Option<bool> = None;
+        let modal = egui::Modal::new(egui::Id::new("file-dialog")).show(ctx, |ui| {
+            ui.set_width(440.0);
+            ui.spacing_mut().item_spacing.y = 12.0;
+            match dialog {
+                Dialog::Rename(name) => {
+                    ui::h2(ui, "Rename trip");
+                    ui::para(
+                        ui,
+                        "The trip's file and the pages beside it are renamed too.",
+                        theme::body(14.0),
+                        p.ink2,
+                        440.0,
+                    );
+                    let r = ui::text_input(ui, name, "Japan 2027", 440.0);
+                    if !r.has_focus() && !r.lost_focus() && ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        done = Some(true);
+                    }
+                    ui.horizontal(|ui| {
+                        if ui::button(ui, "Rename", Btn::Primary).clicked() {
+                            done = Some(true);
+                        }
+                        if ui::button(ui, "Cancel", Btn::Secondary).clicked() {
+                            done = Some(false);
+                        }
+                    });
+                }
+                Dialog::Delete => {
+                    ui::h2(ui, &format!("Delete \"{trip}\"?"));
+                    ui::para(
+                        ui,
+                        "The trip and its phone itinerary go to this computer's bin, where you can \
+                         restore them. If the folder is synced, the other computer loses it too.",
+                        theme::body(14.0),
+                        p.ink2,
+                        440.0,
+                    );
+                    ui.horizontal(|ui| {
+                        if ui::button(ui, "Delete trip", Btn::Danger).clicked() {
+                            done = Some(true);
+                        }
+                        if ui::button(ui, "Cancel", Btn::Secondary).clicked() {
+                            done = Some(false);
+                        }
+                    });
+                }
+                Dialog::DeleteForGood { name, why, .. } => {
+                    ui::h2(ui, &format!("Delete \"{name}\" for good?"));
+                    ui::para(
+                        ui,
+                        format!(
+                            "This folder has no bin to move it to ({why}). Deleting it can't be undone."
+                        ),
+                        theme::body(14.0),
+                        p.ink2,
+                        440.0,
+                    );
+                    ui.horizontal(|ui| {
+                        if ui::button(ui, "Delete for good", Btn::Danger).clicked() {
+                            done = Some(true);
+                        }
+                        if ui::button(ui, "Keep it", Btn::Secondary).clicked() {
+                            done = Some(false);
+                        }
+                    });
+                }
+            }
+        });
+        if modal.should_close() && done.is_none() {
+            done = Some(false);
+        }
+        let Some(yes) = done else { return };
+        let Some(dialog) = self.dialog.take() else {
+            return;
+        };
+        if !yes {
+            if let Dialog::DeleteForGood { name, .. } = &dialog {
+                self.message = Some(format!("Kept \"{name}\"."));
+            }
+            return;
+        }
+        match dialog {
+            Dialog::Rename(name) => self.rename(name),
+            Dialog::Delete => self.delete_trip(),
+            Dialog::DeleteForGood { name, paths, .. } => {
+                let failed: Vec<String> = paths
+                    .iter()
+                    .filter_map(|p| std::fs::remove_file(p).err().map(|e| e.to_string()))
+                    .collect();
+                match failed.first() {
+                    None => {
+                        self.settings.forget(&paths[0]);
+                        self.save_settings();
+                        self.message = Some(format!("Deleted \"{name}\"."));
+                    }
+                    Some(e) => self.message = Some(format!("Couldn't delete \"{name}\": {e}")),
+                }
+            }
+        }
     }
 
     fn status_line(&self, p: &Palette) -> (egui::Color32, String, Option<String>) {
@@ -786,6 +1189,7 @@ impl eframe::App for WaypointApp {
                                     (None, _) => views::start::ui(
                                         ui,
                                         &self.settings,
+                                        &self.archived,
                                         self.message.as_deref(),
                                         &mut actions,
                                     ),
@@ -828,6 +1232,7 @@ impl eframe::App for WaypointApp {
         for a in actions {
             self.do_action(a, &ctx);
         }
+        self.dialog(&ctx);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {

@@ -335,6 +335,29 @@ impl Doc {
         }
     }
 
+    /// Move the open trip's file (renamed, archived, or out of the
+    /// archive), with the pages beside it and its lock, and give the trip
+    /// `name` if one is given. The undo history takes the name too, so Undo
+    /// never brings back a name the file no longer has.
+    pub fn move_file(&mut self, to: &std::path::Path, name: Option<&str>) -> Result<(), String> {
+        let Some(file) = self.file.as_mut() else {
+            return Err("The sample trip isn't saved anywhere.".into());
+        };
+        file.release_lock(&self.me);
+        let moved = file.move_to(to).map_err(|e| e.to_string());
+        file.take_lock(&self.me, now_secs());
+        moved?;
+        if let Some(name) = name {
+            for t in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+                t.name = name.to_string();
+            }
+            self.trip.name = name.to_string();
+            self.last_edit = Instant::now();
+            self.state = SaveState::Unsaved;
+        }
+        Ok(())
+    }
+
     pub fn delete(&mut self, id: &str) {
         if let Some(idx) = self.trip.items.iter().position(|i| i.id == id) {
             let item = self.trip.items.remove(idx);

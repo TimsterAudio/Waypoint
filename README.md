@@ -42,6 +42,8 @@ Waypoint doesn't sign in to Google itself; it saves to a folder that Google Driv
 
 **Time zones.** Journeys take their time zones from where they leave and arrive ("Melbourne", "MEL", "Houston (IAH)", "Kyoto"), from lists of airports and towns built into Waypoint; set a zone yourself only for a place it doesn't know. Everything else takes its zone from the journeys: at home before the first, then wherever each one lands. Items are shown in the order they really happen, flight lengths allow for the time difference, flights over the date line that cover two nights count for both, and bookings in another zone show the time at home too. If a time without a zone could be in two places (flying east over the date line repeats part of a day), Waypoint asks you to set one.
 
+**The File menu** (top left) starts, opens and switches trips, and renames, copies, archives or deletes the open one. Renaming renames the file too. Archived trips go into an `Archive` folder beside them and are listed on the start screen; deleted ones go to the computer's bin.
+
 Click any item to open it on the right. Changes save by themselves a moment after you stop typing.
 
 ![Bookings](docs/bookings.png)
