@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.2.1 – 2026-12-04
+## 0.2.1 – 2026-12-04 (commit 44e7239, release v0.2.1)
 
 The File menu, after the Dallas trip went through with no gaps reported.
 
