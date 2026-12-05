@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.0 – 2026-12-05
+
+Passports and visas with reminder dates, travel insurance and pet care (roadmap A1–A3). A trip with insurance or pet care in it needs 0.3.0 on every computer that opens it.
+
 - **Passports and visas** (roadmap A3), a new screen: each traveller's passport (country, number, expiry) and each visa, e-visa or ETA (country, who it's for, To apply / Applied / Granted / Not needed, number, valid dates, entries, fee, where to apply).
   - **Reminders:** a passport's **Renew by** day and a visa's **Apply by** day put a reminder under To look at on the Overview: a visa to apply for always shows, and both become pressing 14 days ahead (a passport's renewal shows from 60 days ahead). New reminder dates start six weeks (visas) or three months (passports) before the trip.
   - A passport that expires within six months of getting home, or before the trip, is flagged. So is a visa still waiting on approval when the trip is two weeks away.
