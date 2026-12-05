@@ -32,6 +32,10 @@ pub struct Trip {
     /// In the home currency.
     pub budget: Option<f64>,
     pub travellers: Vec<String>,
+    /// Each traveller's passport.
+    pub passports: Vec<Passport>,
+    /// Visas and travel authorisations (e-visas, ETAs, ESTAs).
+    pub visas: Vec<Visa>,
     /// Exchange rates into the home currency, by currency code.
     pub rates: BTreeMap<String, Rate>,
     pub items: Vec<Item>,
@@ -55,6 +59,8 @@ impl Default for Trip {
             planning: false,
             budget: None,
             travellers: Vec::new(),
+            passports: Vec::new(),
+            visas: Vec::new(),
             rates: BTreeMap::new(),
             items: Vec::new(),
             notes: String::new(),
@@ -85,15 +91,25 @@ pub enum Kind {
     #[default]
     Activity,
     Meal,
+    /// Travel insurance: the cover dates are its start and end.
+    Insurance,
+    /// The pets boarded or minded while away: drop-off to pick-up.
+    #[serde(rename = "petcare")]
+    PetCare,
+    /// Anything else, and kinds from a later Waypoint, so they don't stop
+    /// a trip opening.
+    #[serde(other)]
     Other,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [
+    pub const ALL: [Kind; 7] = [
         Kind::Stay,
         Kind::Travel,
         Kind::Activity,
         Kind::Meal,
+        Kind::Insurance,
+        Kind::PetCare,
         Kind::Other,
     ];
 
@@ -103,8 +119,16 @@ impl Kind {
             Kind::Travel => "Travel",
             Kind::Activity => "Activity",
             Kind::Meal => "Meal",
+            Kind::Insurance => "Insurance",
+            Kind::PetCare => "Pet care",
             Kind::Other => "Other",
         }
+    }
+
+    /// Kinds that cover a stretch of days rather than happening on one:
+    /// what matters is that every day of the trip is covered.
+    pub fn covers_days(self) -> bool {
+        matches!(self, Kind::Insurance | Kind::PetCare)
     }
 }
 
@@ -293,6 +317,140 @@ pub struct Travel {
     pub seat: String,
 }
 
+/// A traveller's passport, with a reminder to renew it in time.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Passport {
+    pub id: String,
+    /// Whose it is.
+    pub who: String,
+    /// The country that issued it.
+    pub country: String,
+    pub number: String,
+    pub expires: Option<Date>,
+    /// A reminder: apply for a new one by this day.
+    pub renew_by: Option<Date>,
+    pub notes: String,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for Passport {
+    fn default() -> Self {
+        Passport {
+            id: new_id(),
+            who: String::new(),
+            country: String::new(),
+            number: String::new(),
+            expires: None,
+            renew_by: None,
+            notes: String::new(),
+            extra: Default::default(),
+        }
+    }
+}
+
+/// How far along a visa is.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VisaStatus {
+    #[default]
+    #[serde(rename = "toapply", alias = "to apply")]
+    ToApply,
+    Applied,
+    Granted,
+    /// Checked, and none is needed.
+    #[serde(rename = "notneeded")]
+    NotNeeded,
+}
+
+impl VisaStatus {
+    pub const ALL: [VisaStatus; 4] = [
+        VisaStatus::ToApply,
+        VisaStatus::Applied,
+        VisaStatus::Granted,
+        VisaStatus::NotNeeded,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            VisaStatus::ToApply => "To apply",
+            VisaStatus::Applied => "Applied",
+            VisaStatus::Granted => "Granted",
+            VisaStatus::NotNeeded => "Not needed",
+        }
+    }
+}
+
+/// A visa or travel authorisation for one country, with the day to apply
+/// by so it's granted in time.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Visa {
+    pub id: String,
+    /// Who it's for: a traveller's name, or empty for everyone.
+    pub who: String,
+    /// The country it lets you into.
+    pub country: String,
+    /// What sort: "e-visa", "ETA", "ESTA", "visa on arrival".
+    pub kind: String,
+    pub status: VisaStatus,
+    /// A reminder: apply by this day.
+    pub apply_by: Option<Date>,
+    pub number: String,
+    pub valid_from: Option<Date>,
+    pub valid_to: Option<Date>,
+    /// "Single", "Multiple".
+    pub entries: String,
+    pub website: String,
+    pub cost: Cost,
+    pub notes: String,
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Default for Visa {
+    fn default() -> Self {
+        Visa {
+            id: new_id(),
+            who: String::new(),
+            country: String::new(),
+            kind: String::new(),
+            status: VisaStatus::ToApply,
+            apply_by: None,
+            number: String::new(),
+            valid_from: None,
+            valid_to: None,
+            entries: String::new(),
+            website: String::new(),
+            cost: Cost::default(),
+            notes: String::new(),
+            extra: Default::default(),
+        }
+    }
+}
+
+impl Visa {
+    /// "Vietnam e-visa (Tim)", or "Vietnam e-visa" when it's for everyone.
+    pub fn title(&self) -> String {
+        let what = [self.country.trim(), self.kind.trim()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let what = if what.is_empty() {
+            "Visa".to_string()
+        } else {
+            what
+        };
+        if self.who.trim().is_empty() {
+            what
+        } else {
+            format!("{what} ({})", self.who.trim())
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Item {
@@ -320,6 +478,15 @@ pub struct Item {
     pub travel: Option<Travel>,
     /// The room, for a stay.
     pub room: String,
+    /// Pet care: which pets ("Max and Bella").
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub pets: String,
+    /// Insurance: who's covered.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub covered: String,
+    /// Insurance: the excess on a claim, in the cost's currency.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub excess: Option<f64>,
     pub notes: String,
     /// When it was last changed, and on which computer.
     pub updated: Option<jiff::Timestamp>,
@@ -348,6 +515,9 @@ impl Default for Item {
             cost: Cost::default(),
             travel: None,
             room: String::new(),
+            pets: String::new(),
+            covered: String::new(),
+            excess: None,
             notes: String::new(),
             updated: None,
             updated_by: String::new(),
@@ -621,6 +791,25 @@ mod tests {
         let back = serde_json::to_value(&t).unwrap();
         assert_eq!(back["futureThing"]["a"], 1);
         assert_eq!(back["items"][0]["later"], true);
+    }
+
+    #[test]
+    fn kinds_read_and_unknown_ones_are_other() {
+        let i: Item = serde_json::from_str(r#"{"kind":"petcare"}"#).unwrap();
+        assert_eq!(i.kind, Kind::PetCare);
+        let i: Item = serde_json::from_str(r#"{"kind":"insurance"}"#).unwrap();
+        assert_eq!(i.kind, Kind::Insurance);
+        let i: Item = serde_json::from_str(r#"{"kind":"hovercraft"}"#).unwrap();
+        assert_eq!(i.kind, Kind::Other);
+        let v = serde_json::to_value(Item::new(Kind::PetCare)).unwrap();
+        assert_eq!(v["kind"], "petcare");
+        // Unused pet and insurance fields stay out of the file.
+        assert!(v.get("pets").is_none() && v.get("excess").is_none());
+        let t: Trip = serde_json::from_str(
+            r#"{"format":1,"visas":[{"country":"Vietnam","status":"applied"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(t.visas[0].status, VisaStatus::Applied);
     }
 
     #[test]

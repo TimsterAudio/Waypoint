@@ -30,16 +30,18 @@ pub enum Route {
     Itinerary,
     Bookings,
     Costs,
+    Papers,
     Trip,
     Settings,
 }
 
 impl Route {
-    const ALL: [Route; 6] = [
+    const ALL: [Route; 7] = [
         Route::Overview,
         Route::Itinerary,
         Route::Bookings,
         Route::Costs,
+        Route::Papers,
         Route::Trip,
         Route::Settings,
     ];
@@ -50,6 +52,7 @@ impl Route {
             Route::Itinerary => "Itinerary",
             Route::Bookings => "Bookings",
             Route::Costs => "Costs",
+            Route::Papers => "Passports and visas",
             Route::Trip => "Trip details",
             Route::Settings => "Settings",
         }
@@ -539,6 +542,11 @@ impl WaypointApp {
                     let before = doc.trip.clone();
                     let mut item = Item::new(kind);
                     item.start = day.map(waypoint_core::When::day);
+                    // Insurance and pet care cover the whole trip to start with.
+                    if kind.covers_days() {
+                        item.start = doc.trip.start.or(day).map(waypoint_core::When::day);
+                        item.end = doc.trip.end.or(day).map(waypoint_core::When::day);
+                    }
                     if kind == Kind::Stay {
                         item.end = day
                             .and_then(|d| d.tomorrow().ok())
@@ -1209,6 +1217,9 @@ impl eframe::App for WaypointApp {
                                         open,
                                         &mut actions,
                                     ),
+                                    (Some(doc), Route::Papers) => {
+                                        views::papers::ui(ui, &mut doc.trip)
+                                    }
                                     (Some(doc), Route::Trip) => {
                                         views::trip::ui(ui, doc, &mut actions)
                                     }

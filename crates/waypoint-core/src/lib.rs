@@ -15,4 +15,6 @@ pub mod reshape;
 pub mod sample;
 pub mod zones;
 
-pub use model::{Cost, Item, Kind, Mode, Rate, Status, Travel, Trip, When};
+pub use model::{
+    Cost, Item, Kind, Mode, Passport, Rate, Status, Travel, Trip, Visa, VisaStatus, When,
+};

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Passports and visas** (roadmap A3), a new screen: each traveller's passport (country, number, expiry) and each visa, e-visa or ETA (country, who it's for, To apply / Applied / Granted / Not needed, number, valid dates, entries, fee, where to apply).
+  - **Reminders:** a passport's **Renew by** day and a visa's **Apply by** day put a reminder under To look at on the Overview: a visa to apply for always shows, and both become pressing 14 days ahead (a passport's renewal shows from 60 days ahead). New reminder dates start six weeks (visas) or three months (passports) before the trip.
+  - A passport that expires within six months of getting home, or before the trip, is flagged. So is a visa still waiting on approval when the trip is two weeks away.
+  - Visa fees count in the trip's costs once applied for (an idea until then).
+- **Travel insurance** (A2), a new kind of item: insurer, policy number, who's covered, cover dates, the 24-hour emergency number, claims contact, excess, cost. Near the top of the phone itinerary. The Overview flags trip days outside the cover, and says when there's no insurance once something is booked.
+- **Pet care** (A1), a new kind of item: which pets, who's minding them, drop-off and pick-up, contact, cost and status. Once there's any, the Overview flags trip days no one is minding the pets, or only an idea is.
+- Insurance, pet care, passports and visas are never on the itinerary to share.
+- A trip with insurance or pet care in it needs this version of Waypoint on every computer that opens it. Kinds of item from a later version now read as Other instead of stopping a trip opening.
+
 ## 0.2.1 – 2026-12-04 (commit 44e7239, release v0.2.1)
 
 The File menu, after the Dallas trip went through with no gaps reported.

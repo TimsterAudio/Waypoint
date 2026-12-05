@@ -1,6 +1,6 @@
 //! Currencies, amounts in the home currency, and the trip's totals.
 
-use crate::model::{Item, Kind, Status, Trip};
+use crate::model::{Cost, Item, Kind, Status, Trip, VisaStatus};
 
 /// A currency: its code, name, symbol and how many decimal places it uses.
 pub struct Currency {
@@ -134,7 +134,12 @@ impl RateUsed {
 impl Trip {
     /// An item's currency, with an empty one read as the home currency.
     pub fn currency_of(&self, item: &Item) -> String {
-        let c = item.cost.currency.trim().to_uppercase();
+        self.currency_of_cost(&item.cost)
+    }
+
+    /// A cost's currency, with an empty one read as the home currency.
+    pub fn currency_of_cost(&self, cost: &Cost) -> String {
+        let c = cost.currency.trim().to_uppercase();
         if c.is_empty() {
             self.home_currency.clone()
         } else {
@@ -143,10 +148,14 @@ impl Trip {
     }
 
     pub fn rate_for(&self, item: &Item) -> RateUsed {
-        let code = self.currency_of(item);
+        self.rate_for_cost(&item.cost)
+    }
+
+    pub fn rate_for_cost(&self, cost: &Cost) -> RateUsed {
+        let code = self.currency_of_cost(cost);
         if code == self.home_currency {
             RateUsed::Home
-        } else if let Some(r) = item.cost.locked_rate {
+        } else if let Some(r) = cost.locked_rate {
             RateUsed::Locked(r)
         } else {
             match self.rates.get(&code) {
@@ -228,6 +237,24 @@ impl Trip {
                 }
             }
         }
+        // Visa fees: an idea until applied for, then committed.
+        for v in &self.visas {
+            if v.cost.is_empty() || v.status == VisaStatus::NotNeeded {
+                continue;
+            }
+            let Some(rate) = self.rate_for_cost(&v.cost).factor() else {
+                t.unpriced += 1;
+                continue;
+            };
+            let whole = v.cost.amount * rate;
+            if v.status == VisaStatus::ToApply {
+                t.ideas += whole;
+            } else {
+                t.committed += whole;
+                t.paid += v.cost.paid.min(v.cost.amount).max(0.0) * rate;
+                t.visas += whole;
+            }
+        }
         t
     }
 }
@@ -247,6 +274,8 @@ pub struct Totals {
     pub unpriced: usize,
     /// Committed cost by kind.
     pub by_kind: std::collections::BTreeMap<Kind, f64>,
+    /// Visas applied for or granted, whole cost.
+    pub visas: f64,
 }
 
 impl Totals {

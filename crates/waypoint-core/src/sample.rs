@@ -3,7 +3,9 @@
 
 use jiff::civil::{date, time, Date, Time};
 
-use crate::model::{Item, Kind, Mode, Rate, Status, Travel, Trip, When};
+use crate::model::{
+    Item, Kind, Mode, Passport, Rate, Status, Travel, Trip, Visa, VisaStatus, When,
+};
 
 fn at(d: Date, t: Time, tz: &str) -> Option<When> {
     Some(When::at(d, t).in_tz(tz))
@@ -33,7 +35,31 @@ pub fn trip() -> Trip {
             source: "Entered by hand".into(),
         },
     );
-    t.notes = "Passports expire 2031. Travel insurance: policy TI-0000-SAMPLE.".into();
+    t.notes = "Leave the spare key with the neighbours.".into();
+    t.passports = vec![
+        Passport {
+            who: "Tim".into(),
+            country: "Australia".into(),
+            number: "PA0000001".into(),
+            expires: Some(date(2031, 8, 14)),
+            ..Default::default()
+        },
+        Passport {
+            who: "Sam".into(),
+            country: "Australia".into(),
+            number: "PA0000002".into(),
+            expires: Some(date(2027, 9, 2)),
+            renew_by: Some(date(2027, 3, 15)),
+            ..Default::default()
+        },
+    ];
+    t.visas = vec![Visa {
+        country: "Japan".into(),
+        kind: "visa".into(),
+        status: VisaStatus::NotNeeded,
+        notes: "Australians can visit for up to 90 days without one.".into(),
+        ..Default::default()
+    }];
     let mut items = Vec::new();
 
     let mut f = Item::new(Kind::Travel);
@@ -175,6 +201,34 @@ pub fn trip() -> Trip {
     });
     b.reference = "QX7K2P".into();
     items.push(b);
+
+    let mut ins = Item::new(Kind::Insurance);
+    ins.status = Status::Paid;
+    ins.title = "Travel insurance".into();
+    ins.provider = "Wanderwell Cover".into();
+    ins.reference = "TI-0000-SAMPLE".into();
+    ins.covered = "Tim and Sam".into();
+    ins.phone = "+61 2 0000 0000".into();
+    ins.contact = "claims@example.com".into();
+    ins.excess = Some(200.0);
+    ins.start = Some(When::day(date(2027, 5, 15)));
+    ins.end = Some(When::day(date(2027, 5, 25)));
+    ins.cost.amount = 312.0;
+    ins.cost.paid = 312.0;
+    items.push(ins);
+
+    let mut pets = Item::new(Kind::PetCare);
+    pets.status = Status::Booked;
+    pets.title = "Pawhaven Boarding".into();
+    pets.provider = "Pawhaven Boarding".into();
+    pets.pets = "Biscuit (dog)".into();
+    pets.reference = "PH-4471".into();
+    pets.phone = "+61 2 0000 0001".into();
+    pets.start = at(date(2027, 5, 15), time(7, 30, 0, 0), SYD);
+    pets.end = at(date(2027, 5, 25), time(16, 0, 0, 0), SYD);
+    pets.cost.amount = 550.0;
+    pets.cost.paid = 100.0;
+    items.push(pets);
 
     let mut e = Item::new(Kind::Other);
     e.title = "eSIM for two".into();

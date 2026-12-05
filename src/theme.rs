@@ -86,6 +86,8 @@ impl Palette {
             Kind::Travel => self.trace,
             Kind::Activity => self.wind,
             Kind::Meal => self.warn,
+            Kind::Insurance => mix(self.cold, self.ok, 0.5),
+            Kind::PetCare => mix(self.warn, self.heat, 0.5),
             Kind::Other => self.ink2,
         }
     }

@@ -6,7 +6,7 @@ use jiff::civil::Date;
 
 use crate::checks::day_label;
 use crate::details::{self, time_of, Tonight, Value};
-use crate::model::{Item, Status, Trip};
+use crate::model::{Item, Kind, Status, Trip, VisaStatus};
 
 fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
@@ -123,6 +123,7 @@ fn page(trip: &Trip, now: jiff::Zoned, shared: bool) -> String {
     }
     if !shared {
         money(&mut h, trip);
+        papers(&mut h, trip);
     }
 
     let days = trip.days();
@@ -265,6 +266,109 @@ fn value_html(v: &Value) -> String {
     }
 }
 
+/// Near the top of the phone page: the travel insurance (with its
+/// emergency number), then passports and visas, for the airport and the
+/// border.
+fn papers(h: &mut String, trip: &Trip) {
+    let tl = trip.timeline();
+    let cover: Vec<&Item> = trip
+        .items
+        .iter()
+        .filter(|i| i.kind == Kind::Insurance && i.status != Status::Cancelled)
+        .collect();
+    if !cover.is_empty() {
+        h.push_str("<section class=\"day\" id=\"insurance\"><h2>Travel insurance</h2>");
+        for i in cover {
+            item(h, trip, &tl, i, false);
+        }
+        h.push_str("</section>");
+    }
+    if trip.passports.is_empty() && trip.visas.is_empty() {
+        return;
+    }
+    h.push_str("<section class=\"day\" id=\"papers\"><h2>Passports and visas</h2>");
+    let card = |h: &mut String,
+                title: &str,
+                badge: Option<(Status, &str)>,
+                rows: Vec<(&str, String)>| {
+        h.push_str("<div class=\"item\">");
+        let badge = badge
+            .map(|(s, l)| {
+                format!(
+                    "<span class=\"badge {}\">{}</span>",
+                    status_class(s),
+                    esc(l)
+                )
+            })
+            .unwrap_or_default();
+        h.push_str(&format!(
+            "<div class=\"row\"><span class=\"time\"></span><span class=\"title\">{}</span>{badge}</div>",
+            esc(title)
+        ));
+        let rows: Vec<(&str, String)> = rows.into_iter().filter(|(_, v)| !v.is_empty()).collect();
+        if !rows.is_empty() {
+            h.push_str("<dl>");
+            for (k, v) in rows {
+                h.push_str(&format!("<dt>{k}</dt><dd>{}</dd>", esc(&v)));
+            }
+            h.push_str("</dl>");
+        }
+        h.push_str("</div>");
+    };
+    let long = |d: Option<jiff::civil::Date>| {
+        d.map(|d| d.strftime("%a %-d %b %Y").to_string())
+            .unwrap_or_default()
+    };
+    for p in &trip.passports {
+        let title = [p.who.trim(), p.country.trim()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        card(
+            h,
+            &format!(
+                "Passport{}",
+                if title.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {title}")
+                }
+            ),
+            None,
+            vec![("Number", p.number.clone()), ("Expires", long(p.expires))],
+        );
+    }
+    for v in &trip.visas {
+        let status = match v.status {
+            VisaStatus::ToApply => Status::Idea,
+            VisaStatus::Applied => Status::Booked,
+            VisaStatus::Granted | VisaStatus::NotNeeded => Status::Confirmed,
+        };
+        let valid = match (v.valid_from, v.valid_to) {
+            (Some(a), Some(b)) => format!("{} to {}", long(Some(a)), long(Some(b))),
+            (a, b) => long(a.or(b)),
+        };
+        let apply = if v.status == VisaStatus::ToApply {
+            long(v.apply_by)
+        } else {
+            String::new()
+        };
+        card(
+            h,
+            &v.title(),
+            Some((status, v.status.label())),
+            vec![
+                ("Number", v.number.clone()),
+                ("Valid", valid),
+                ("Entries", v.entries.clone()),
+                ("Apply by", apply),
+            ],
+        );
+    }
+    h.push_str("</section>");
+}
+
 fn item(h: &mut String, trip: &Trip, tl: &crate::zones::Timeline, i: &Item, shared: bool) {
     h.push_str(&format!("<div class=\"item {}\">", status_class(i.status)));
     let time = i.start.as_ref().map(time_of).unwrap_or_default();
@@ -345,9 +449,16 @@ mod tests {
             "Twin, non-smoking", // the room
             "41A",               // seats
             "Bare feet",         // item notes
-            "Passports",         // trip notes
-            "Booking site",      // who it's booked with
-            "class=\"badge",     // statuses
+            "spare key",         // trip notes
+            "Passport",          // passports and visas
+            "PA0000002",
+            "Japan visa",
+            "Travel insurance", // insurance
+            "TI-0000-SAMPLE",
+            "Pawhaven", // pet care
+            "Biscuit",
+            "Booking site",  // who it's booked with
+            "class=\"badge", // statuses
             "nowhere booked",
         ] {
             assert!(!page.contains(private), "{private} is on the shared page");

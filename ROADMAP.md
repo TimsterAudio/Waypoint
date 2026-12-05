@@ -8,8 +8,8 @@ Status: `[ ]` open, `[x]` done, `[-]` dropped, `[~]` later.
 
 ## Decisions so far (2026-10-24)
 
-- **Yes:** A1, A2, A3, B1, B2, B3, B4, E3, F7, F8, F9, F10
-- **Undecided:** C1, C2, C3, D1, D2, D3, D4, D5, E1, E2, E4, F1, F2, F3, F4, F5, F6, G1, G2
+- **Yes:** A1, A2, A3, B1, B2, B3, B4, D1, D2, E3, F7, F8, F9, F10
+- **Undecided:** C1, C2, C3, D3, D4, D5, E1, E2, E4, F1, F2, F3, F4, F5, F6, G1, G2
 
 ## Suggested order (2026-10-31)
 
@@ -18,16 +18,16 @@ A path through everything listed, earliest first. It's a suggestion: only items 
 1. **Try it for real.** Done: the Dallas trip went through on 0.2.0 with no gaps reported.
 2. **Undo first: F10.** Done.
 3. **Planning tools: F8, F9 (done), then F6.** While SE Asia 2027 is still ideas, so the route can be tried both ways before anything is booked. All three reshape a whole trip, like moving the first day.
-4. **Before you go: A3, A2, A1, then D5, D1, D2.** A3 makes each traveller a person with details rather than a name; insurance (A2) and loyalty numbers (D5) hang off the same people. Vietnam and Cambodia need visas for October 2027, so A3 has a real deadline. The to-do list (D1) can then take "visa to apply for" from A3, and packing (D2) follows it.
+4. **Before you go: A3, A2, A1 (done), then D5, D1, D2.** A3 makes each traveller a person with details rather than a name; insurance (A2) and loyalty numbers (D5) hang off the same people. Vietnam and Cambodia need visas for October 2027, so A3 has a real deadline. The to-do list (D1) can then take "visa to apply for" from A3, and packing (D2) follows it.
 5. **Small sharing wins: E1, E4, C3.** Calendar file, notes on the itinerary to share, baggage and seats on flights. Each is small and stands alone.
 6. **On the trip: D3, D4, E2.** Spending each day, emergency and local information, tickets attached to bookings.
 7. **Two people, one trip in the cloud: F5, then F1 and F2, then F3.** Merging item by item (F5) comes before a phone that can edit (F1), since that makes two editors far more likely. F1 and F2 share one Google Cloud project. Split costs (F3) build on A3's travellers.
 8. **Paid or parked: C1, C2, F4, G1, G2.** Flight schedules and live status need paid services (C2 belongs with F1). Spreadsheet import (F4) only if old trips are worth bringing in. Maps and booking emails stay parked.
 
 ## A. Asked for after the first runs
-- [ ] **A1** Pet care while away: where the pets are boarded or who's minding them, drop-off and pick-up dates and times, contact, cost, status, notes. Covers dates like a stay; the Overview flags trip days with no care booked. *Offline, Asked* — **Yes**
-- [ ] **A2** Travel insurance: insurer, policy number, who's covered, cover dates, the 24-hour emergency number, claims contact, excess, cost, notes. Near the top of the phone itinerary; the Overview flags trip days outside the cover. *Offline, Asked* — **Yes**
-- [ ] **A3** Passports and visas: each traveller's passport number, country and expiry (flagged when it expires within six months of getting home); each visa or e-travel authorisation (ETA, ESTA and so on) with number, countries, valid dates, entries and cost. Visas still to apply for show on the Overview. *Offline, Asked* — **Yes**
+- [x] **A1** Pet care while away: where the pets are boarded or who's minding them, drop-off and pick-up dates and times, contact, cost, status, notes. Covers dates like a stay; the Overview flags trip days with no care booked. *Offline, Asked* — **Yes**, done 2026-12-05
+- [x] **A2** Travel insurance: insurer, policy number, who's covered, cover dates, the 24-hour emergency number, claims contact, excess, cost, notes. Near the top of the phone itinerary; the Overview flags trip days outside the cover. *Offline, Asked* — **Yes**, done 2026-12-05
+- [x] **A3** Passports and visas: each traveller's passport number, country and expiry (flagged when it expires within six months of getting home); each visa or e-travel authorisation (ETA, ESTA and so on) with number, countries, valid dates, entries and cost. Visas still to apply for show on the Overview. *Offline, Asked* — **Yes**, done 2026-12-05
 
 ## B. Typing less
 - [x] **B1** Time zones filled in from where a journey leaves and arrives: type "MEL", "LAX" or "Auckland" in From and To and both zones are set. Airports from OpenFlights' list; stations, ports and towns from GeoNames' list of towns over 15,000 people (about 2 MB). A zone set by hand is never overwritten. *Offline, Asked* — **Yes**, done 2026-10-24
@@ -41,8 +41,8 @@ A path through everything listed, earliest first. It's a suggestion: only items 
 - [ ] **C3** Baggage allowance, seat and meal on each flight. *Offline*
 
 ## D. Before and during the trip
-- [ ] **D1** Before you go: a to-do list with due dates (foreign cash, eSIM or roaming, mail hold, home security, airport parking). *Offline*
-- [ ] **D2** Packing list, reusable from trip to trip. *Offline*
+- [ ] **D1** Before you go: a to-do list with due dates (foreign cash, eSIM or roaming, mail hold, home security, airport parking). *Offline* — **Yes**
+- [ ] **D2** Packing list, reusable from trip to trip. *Offline* — **Yes**
 - [ ] **D3** Spending on the trip: what's actually spent each day against a daily budget, separate from bookings. *Offline*
 - [ ] **D4** Emergency and local information: embassy, local emergency number, power plugs, tipping, time difference from home. *Offline*
 - [ ] **D5** Loyalty numbers: frequent flyer and hotel programmes for each traveller. *Offline*

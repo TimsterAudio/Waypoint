@@ -3,6 +3,7 @@ pub mod costs;
 pub mod editor;
 pub mod itinerary;
 pub mod overview;
+pub mod papers;
 pub mod settings;
 pub mod start;
 pub mod suggest;

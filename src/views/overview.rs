@@ -167,7 +167,17 @@ pub fn ui(ui: &mut Ui, trip: &Trip, actions: &mut Vec<Action>) {
                         )
                     });
                     let r = r.inner;
-                    if (w.day.is_some() || !w.items.is_empty())
+                    // Passports and visas are on their own screen.
+                    let papers = ["passport:", "renew:", "visa:", "visawait:"]
+                        .iter()
+                        .any(|k| w.key.starts_with(k));
+                    if papers
+                        && r.clone()
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .clicked()
+                    {
+                        actions.push(Action::Go(crate::app::Route::Papers));
+                    } else if (w.day.is_some() || !w.items.is_empty())
                         && r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
                     {
                         if let Some(id) = w.items.first() {

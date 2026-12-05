@@ -133,6 +133,41 @@ pub fn rows(trip: &Trip, tl: &Timeline, i: &Item) -> Vec<Row> {
                 rows.push(text("Arrives", at));
             }
         }
+        Kind::Insurance => {
+            if let (Some(s), Some(e)) = (&i.start, &i.end) {
+                rows.push(text(
+                    "Covers",
+                    format!("{} to {}", day_label(s.date), day_label(e.date)),
+                ));
+            }
+            if !i.covered.is_empty() {
+                rows.push(text("For", &i.covered));
+            }
+            if let Some(x) = i.excess {
+                rows.push(text(
+                    "Excess",
+                    crate::money::format(x, &trip.currency_of(i)),
+                ));
+            }
+        }
+        Kind::PetCare => {
+            if !i.pets.is_empty() {
+                rows.push(text("Pets", &i.pets));
+            }
+            for (label, w) in [("Drop-off", &i.start), ("Pick-up", &i.end)] {
+                if let Some(w) = w {
+                    let t = time_of(w);
+                    rows.push(text(
+                        label,
+                        if t.is_empty() {
+                            day_label(w.date)
+                        } else {
+                            format!("{} at {t}", day_label(w.date))
+                        },
+                    ));
+                }
+            }
+        }
         _ => {
             if let Some(e) = &i.end {
                 let t = time_of(e);
@@ -142,11 +177,13 @@ pub fn rows(trip: &Trip, tl: &Timeline, i: &Item) -> Vec<Row> {
             }
         }
     }
+    let insurance = i.kind == Kind::Insurance;
     if let Some(home) = tl.home_times(i) {
         rows.push(text("Home time", home));
     }
     if !i.reference.is_empty() {
-        rows.push(row("Ref", Value::Reference(i.reference.clone())));
+        let label = if insurance { "Policy" } else { "Ref" };
+        rows.push(row(label, Value::Reference(i.reference.clone())));
     }
     if !i.provider.is_empty() {
         rows.push(text("With", &i.provider));
@@ -158,10 +195,14 @@ pub fn rows(trip: &Trip, tl: &Timeline, i: &Item) -> Vec<Row> {
         rows.push(row("Address", Value::Address(i.address.clone())));
     }
     if !i.contact.is_empty() {
-        rows.push(text("Contact", &i.contact));
+        rows.push(text(
+            if insurance { "Claims" } else { "Contact" },
+            &i.contact,
+        ));
     }
     if !i.phone.is_empty() {
-        rows.push(row("Phone", Value::Phone(i.phone.clone())));
+        let label = if insurance { "Emergency" } else { "Phone" };
+        rows.push(row(label, Value::Phone(i.phone.clone())));
     }
     if !i.email.is_empty() {
         rows.push(row("Email", Value::Email(i.email.clone())));
@@ -235,7 +276,8 @@ pub fn shareable(trip: &Trip) -> Trip {
     t.items = trip
         .items
         .iter()
-        .filter(|i| i.status.committed())
+        // Insurance and pet care are private, like costs.
+        .filter(|i| i.status.committed() && !i.kind.covers_days())
         .map(|i| {
             let mut i = i.clone();
             i.cost = Default::default();

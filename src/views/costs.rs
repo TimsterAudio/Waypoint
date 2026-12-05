@@ -85,21 +85,31 @@ impl Costs {
             |ui| {
                 ui::panel(ui, |ui| {
                     ui::h2(ui, "By kind");
-                    let rows: Vec<Vec<ui::Cell>> = t
+                    let share = |v: f64| {
+                        if t.committed > 0.0 {
+                            format!("{:.0}%", v / t.committed * 100.0)
+                        } else {
+                            String::new()
+                        }
+                    };
+                    let mut rows: Vec<Vec<ui::Cell>> = t
                         .by_kind
                         .iter()
                         .map(|(k, v)| {
                             vec![
                                 cell(k.label()).color(p.kind(*k)),
                                 cell(money::format(*v, &home)),
-                                cell(if t.committed > 0.0 {
-                                    format!("{:.0}%", v / t.committed * 100.0)
-                                } else {
-                                    String::new()
-                                }),
+                                cell(share(*v)),
                             ]
                         })
                         .collect();
+                    if t.visas > 0.0 {
+                        rows.push(vec![
+                            cell("Visas").color(p.ink2),
+                            cell(money::format(t.visas, &home)),
+                            cell(share(t.visas)),
+                        ]);
+                    }
                     if rows.is_empty() {
                         ui::muted(ui, "Nothing booked yet.");
                     } else {

@@ -35,6 +35,8 @@ fn label_pair(kind: Kind) -> (&'static str, &'static str) {
     match kind {
         Kind::Stay => ("Check in", "Check out"),
         Kind::Travel => ("Departs", "Arrives"),
+        Kind::Insurance => ("Cover starts", "Cover ends"),
+        Kind::PetCare => ("Drop-off", "Pick-up"),
         _ => ("Starts", "Ends"),
     }
 }
@@ -125,7 +127,13 @@ fn when_input(
     ui.add_space(4.0);
 }
 
-fn opt_date(ui: &mut Ui, id: &str, label: &str, value: &mut Option<Date>, default: Date) {
+pub(crate) fn opt_date(
+    ui: &mut Ui,
+    id: &str,
+    label: &str,
+    value: &mut Option<Date>,
+    default: Date,
+) {
     let p = ui::pal(ui);
     ui.horizontal(|ui| {
         form_label(ui, label);
@@ -163,7 +171,7 @@ fn use_place(item: &mut waypoint_core::Item, found: &Found) {
 }
 
 /// A labelled one-line field in a two-column form.
-fn line(ui: &mut Ui, label: &str, value: &mut String, hint: &str) -> egui::Response {
+pub(crate) fn line(ui: &mut Ui, label: &str, value: &mut String, hint: &str) -> egui::Response {
     ui.horizontal(|ui| {
         form_label(ui, label);
         ui::text_input(ui, value, hint, ui.available_width())
@@ -212,7 +220,7 @@ fn tidy_airline(t: &mut Travel) {
 }
 
 /// The label to the left of a form field, in a fixed-width column.
-fn form_label(ui: &mut Ui, text: &str) {
+pub(crate) fn form_label(ui: &mut Ui, text: &str) {
     let p = ui::pal(ui);
     ui.allocate_ui_with_layout(
         egui::vec2(100.0, 20.0),
@@ -265,6 +273,8 @@ impl Editor {
             Kind::Stay => "Hotel name",
             Kind::Travel => "Optional: worked out from the details below",
             Kind::Meal => "Restaurant or meal",
+            Kind::Insurance => "Travel insurance",
+            Kind::PetCare => "Kennel, cattery or who's minding them",
             _ => "What it is",
         };
         let r = ui.add(
@@ -278,8 +288,8 @@ impl Editor {
             r.request_focus();
         }
         // Hotels, restaurants and sights are worth looking up; journeys
-        // aren't.
-        let look_up = online && item.kind != Kind::Travel;
+        // and insurance aren't.
+        let look_up = online && !matches!(item.kind, Kind::Travel | Kind::Insurance);
         if look_up {
             self.suggest
                 .typed(id, Field::Title, &item.title, r.changed());
@@ -337,7 +347,7 @@ impl Editor {
             end_place,
         );
         if let Some(m) = tl.duration_minutes(&item) {
-            if item.kind != Kind::Stay {
+            if item.kind != Kind::Stay && !item.kind.covers_days() {
                 ui::small(
                     ui,
                     format!("{}h {:02}m", m / 60, m % 60),
@@ -413,37 +423,92 @@ impl Editor {
             line(ui, "Seats", &mut t.seat, "");
         }
 
-        section(ui, "Where");
-        let r = line(ui, "Place", &mut item.place, "Name of the place");
-        if online {
-            self.suggest
-                .typed(id, Field::Place, &item.place, r.changed());
-            if let Some(found) = self.suggest.list(ui, id, Field::Place) {
-                item.place = found.name.clone();
-                use_place(&mut item, &found);
-            }
-            self.suggest.tick(ui.ctx());
+        if item.kind == Kind::Insurance {
+            section(ui, "Cover");
+            line(ui, "Who's covered", &mut item.covered, "Tim and Sam");
+            ui.horizontal(|ui| {
+                form_label(ui, "Excess");
+                let code = if item.cost.currency.is_empty() {
+                    doc.trip.home_currency.clone()
+                } else {
+                    item.cost.currency.to_uppercase()
+                };
+                let decimals = money::currency(&code).map(|c| c.decimals).unwrap_or(2);
+                ui::amount_input(
+                    ui,
+                    egui::Id::new((id, "excess")),
+                    &mut item.excess,
+                    decimals,
+                    130.0,
+                );
+                ui::small(ui, &code, p.ink2);
+            });
         }
-        line(ui, "Address", &mut item.address, "Street, town");
-        if item.kind == Kind::Stay {
-            line(ui, "Room", &mut item.room, "");
+        if item.kind == Kind::PetCare {
+            section(ui, "Pets");
+            line(ui, "Pets", &mut item.pets, "Biscuit (dog)");
+        }
+
+        if item.kind != Kind::Insurance {
+            section(ui, "Where");
+            let r = line(ui, "Place", &mut item.place, "Name of the place");
+            if online {
+                self.suggest
+                    .typed(id, Field::Place, &item.place, r.changed());
+                if let Some(found) = self.suggest.list(ui, id, Field::Place) {
+                    item.place = found.name.clone();
+                    use_place(&mut item, &found);
+                }
+                self.suggest.tick(ui.ctx());
+            }
+            line(ui, "Address", &mut item.address, "Street, town");
+            if item.kind == Kind::Stay {
+                line(ui, "Room", &mut item.room, "");
+            }
         }
 
         section(ui, "Booking");
+        let insurance = item.kind == Kind::Insurance;
+        let (with, with_hint) = match item.kind {
+            Kind::Insurance => ("Insurer", "Insurance company"),
+            Kind::PetCare => ("Minded by", "Kennel, cattery, sitter or friend"),
+            _ => ("Booked with", "Hotel, agent, website"),
+        };
+        line(ui, with, &mut item.provider, with_hint);
         line(
             ui,
-            "Booked with",
-            &mut item.provider,
-            "Hotel, agent, website",
-        );
-        line(
-            ui,
-            "Reference",
+            if insurance {
+                "Policy number"
+            } else {
+                "Reference"
+            },
             &mut item.reference,
-            "Booking or confirmation number",
+            if insurance {
+                ""
+            } else {
+                "Booking or confirmation number"
+            },
         );
-        line(ui, "Contact", &mut item.contact, "Person or desk");
-        line(ui, "Phone", &mut item.phone, "+81 3 …");
+        line(
+            ui,
+            if insurance { "Claims" } else { "Contact" },
+            &mut item.contact,
+            if insurance {
+                "Claims email or number"
+            } else {
+                "Person or desk"
+            },
+        );
+        line(
+            ui,
+            if insurance { "Emergency" } else { "Phone" },
+            &mut item.phone,
+            if insurance {
+                "24-hour emergency number"
+            } else {
+                "+81 3 …"
+            },
+        );
         line(ui, "Email", &mut item.email, "");
         line(ui, "Website", &mut item.website, "");
 

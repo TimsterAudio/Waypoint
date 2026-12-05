@@ -30,11 +30,13 @@ Waypoint doesn't sign in to Google itself; it saves to a folder that Google Driv
 ## Screens
 
 - **Overview**: how long until you go, what's booked, paid and still to pay against your budget, and what needs a look: nights with nowhere to stay, two places booked for one night, bookings that overlap, balances falling due in the next two weeks, free cancellation ending in the next week, booked travel and stays with no reference.
+- Travel insurance that doesn't cover every day of the trip, and days no one is minding the pets (insurance and pet care are kinds of item, added with **+ Add** like any other).
 - Something named for a day of the week ("Saturday Walking Street") that's planned for another day is listed too.
 - Anything under To look at that's fine as it is (a drive with no booking reference, say) can be marked **OK** so it stops showing; marked ones can be shown again and undone.
 - **Itinerary**: each day in time order, with "Tonight:" showing where you sleep. **+ Add** on a day adds a stay, travel, activity, meal or anything else on that day.
 - **Bookings**: every item in one table, filtered by kind and status, or searched by name, place or reference.
 - **Costs**: totals, the budget, cost by kind, what's still owing and when, and the exchange rates.
+- **Passports and visas**: each traveller's passport and each visa or ETA, with days to renew and apply by; the Overview reminds you as they come up, and flags passports that expire within six months of getting home.
 - **Trip details**: the stage (Planning or Booking: while planning with nothing booked, moving the first day moves the whole trip), name, dates, home currency, budget, who's going, notes. While planning with nothing booked, **Try the route another way** reverses the whole trip or swaps two stays (each keeps its nights and what's planned there; the journeys between are re-pointed).
 - **No date yet**, at the end of the itinerary, holds ideas without a day, grouped by town.
 
