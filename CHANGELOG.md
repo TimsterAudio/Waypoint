@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.3.0 – 2026-12-05
+## 0.3.0 – 2026-12-05 (commit 760ccb5, release v0.3.0)
 
 Passports and visas with reminder dates, travel insurance and pet care (roadmap A1–A3). A trip with insurance or pet care in it needs 0.3.0 on every computer that opens it.
 
